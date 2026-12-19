@@ -39,6 +39,10 @@ renders a daemonset with the default values:
                 - --vol-metrics-opt-in=false
                 - --vol-metrics-refresh-period=240
                 - --vol-metrics-fs-rate-limit=5
+                - --volume-health-opt-in=false
+                - --volume-health-sample-interval=30s
+                - --volume-health-stall-threshold=2m
+                - --volume-health-proxy-recovery-window=1m
                 - --max-inflight-mount-calls-opt-in=false
                 - --max-inflight-mount-calls=10
                 - --volume-attach-limit-opt-in=false

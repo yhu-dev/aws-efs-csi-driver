@@ -89,6 +89,42 @@ tests:
           path: spec.template.spec.containers[?(@.name == "efs-plugin")].args
           content: --vol-metrics-fs-rate-limit=10
 
+  - it: passes volume health defaults (off)
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "efs-plugin")].args
+          content: --volume-health-opt-in=false
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "efs-plugin")].args
+          content: --volume-health-sample-interval=30s
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "efs-plugin")].args
+          content: --volume-health-stall-threshold=2m
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "efs-plugin")].args
+          content: --volume-health-proxy-recovery-window=1m
+
+  - it: forwards volume health settings
+    set:
+      node:
+        volumeHealthOptIn: true
+        volumeHealthSampleInterval: 15s
+        volumeHealthStallThreshold: 3m
+        volumeHealthProxyRecoveryWindow: 2m
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "efs-plugin")].args
+          content: --volume-health-opt-in=true
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "efs-plugin")].args
+          content: --volume-health-sample-interval=15s
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "efs-plugin")].args
+          content: --volume-health-stall-threshold=3m
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "efs-plugin")].args
+          content: --volume-health-proxy-recovery-window=2m
+
   - it: forwards efs-utils and s3files-utils config overrides only when set
     set:
       node:

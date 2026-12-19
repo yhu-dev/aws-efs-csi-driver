@@ -249,6 +249,12 @@ node:
   volMetricsOptIn: false
   volMetricsRefreshPeriod: 240
   volMetricsFsRateLimit: 5
+  # Report volume health (VolumeCondition) to kubelet. Off by default.
+  # See docs/volume-health.md. Kubelet needs the CSIVolumeHealth feature gate.
+  volumeHealthOptIn: false
+  volumeHealthSampleInterval: 30s
+  volumeHealthStallThreshold: 2m
+  volumeHealthProxyRecoveryWindow: 1m
   hostAliases:
     {}
     # For cross VPC EFS, you need to poison or overwrite the DNS for the efs volume as per

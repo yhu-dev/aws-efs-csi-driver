@@ -26,6 +26,7 @@ import (
 	"github.com/container-storage-interface/spec/lib/go/csi"
 	"github.com/kubernetes-sigs/aws-efs-csi-driver/pkg/cloud"
 	"github.com/kubernetes-sigs/aws-efs-csi-driver/pkg/util"
+	"github.com/kubernetes-sigs/aws-efs-csi-driver/pkg/volumehealth"
 	"google.golang.org/grpc"
 	"k8s.io/klog/v2"
 )
@@ -67,6 +68,10 @@ type Driver struct {
 	// (awsRoleArn) or a Region other than the driver's own. Nil means
 	// cloud.NewCloudInRegion; tests replace it.
 	newCloud func(roleArn, externalId, region string, adaptiveRetryMode bool) (cloud.Cloud, error)
+	// volumeHealth answers VolumeCondition queries; nil when volume health is off.
+	volumeHealth volumehealth.Checker
+	// volumeHealthMonitor samples mounts in the background; nil when off.
+	volumeHealthMonitor *volumehealth.Monitor
 }
 
 func NewDriver(options *Options, efsUtilsCfgPath string) *Driver {
@@ -75,9 +80,14 @@ func NewDriver(options *Options, efsUtilsCfgPath string) *Driver {
 		klog.Fatalln(err)
 	}
 
-	nodeCaps := SetNodeCapOptInFeatures(*options.VolMetricsOptIn)
+	volumeHealthOptIn := boolValue(options.VolumeHealthOptIn)
+	nodeCaps := nodeCapabilities(*options.VolMetricsOptIn, volumeHealthOptIn)
+	var monitor *volumehealth.Monitor
+	if volumeHealthOptIn {
+		monitor = volumehealth.NewMonitor(volumehealth.NewMountStatsSource(), options.volumeHealth)
+	}
 	watchdog := newExecWatchdog(efsUtilsCfgPath, *options.EfsUtilsStaticFilesPath, *options.DebugLogs, *options.EfsCloudWatchLogEnabled, *options.S3FilesCloudWatchLogEnabled, *options.S3FilesCloudWatchMetricsEnabled, options.efsUtilsConfOverridesParsed, options.s3filesUtilsConfOverridesParsed, "amazon-efs-mount-watchdog")
-	return &Driver{
+	d := &Driver{
 		endpoint:                 *options.Endpoint,
 		nodeID:                   cloud.GetMetadata().GetInstanceID(),
 		mounter:                  newNodeMounter(),
@@ -100,15 +110,31 @@ func NewDriver(options *Options, efsUtilsCfgPath string) *Driver {
 		unmountTimeout:           *options.UnmountTimeout,
 		metaDir:                  "/csi/mounts",
 	}
+	if monitor != nil {
+		d.volumeHealth = monitor
+		d.volumeHealthMonitor = monitor
+	}
+	return d
 }
 
 func SetNodeCapOptInFeatures(volMetricsOptIn bool) []csi.NodeServiceCapability_RPC_Type {
+	return nodeCapabilities(volMetricsOptIn, false)
+}
+
+// nodeCapabilities returns the node capabilities for the opt-in features.
+// Volume health needs GET_VOLUME_STATS too, since kubelet reads the
+// condition from NodeGetVolumeStats.
+func nodeCapabilities(volMetricsOptIn, volumeHealthOptIn bool) []csi.NodeServiceCapability_RPC_Type {
 	var nCaps = []csi.NodeServiceCapability_RPC_Type{}
-	if volMetricsOptIn {
+	if volMetricsOptIn || volumeHealthOptIn {
 		klog.V(4).Infof("Enabling Node Service capability for Get Volume Stats")
 		nCaps = append(nCaps, csi.NodeServiceCapability_RPC_GET_VOLUME_STATS)
 	} else {
 		klog.V(4).Infof("Node Service capability for Get Volume Stats Not enabled")
+	}
+	if volumeHealthOptIn {
+		klog.V(4).Infof("Enabling Node Service capability for Volume Condition")
+		nCaps = append(nCaps, csi.NodeServiceCapability_RPC_VOLUME_CONDITION)
 	}
 	return nCaps
 }
@@ -150,6 +176,11 @@ func (d *Driver) Run() error {
 	reaper := newReaper()
 	klog.Info("Starting reaper")
 	reaper.start()
+
+	if d.volumeHealthMonitor != nil {
+		klog.Info("Starting volume health monitor")
+		go d.volumeHealthMonitor.Run(context.Background())
+	}
 
 	d.clusterTag.logSettings()
 	if d.clusterTag.backfill() {

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kubernetes-sigs/aws-efs-csi-driver/pkg/volumehealth"
 	"k8s.io/klog/v2"
 )
 
@@ -47,11 +48,16 @@ type Options struct {
 	ClusterTagKey                   *string
 	ClusterTagIsolation             *string
 	ExtraTags                       *string
+	VolumeHealthOptIn               *bool
+	VolumeHealthSampleInterval      *time.Duration
+	VolumeHealthStallThreshold      *time.Duration
+	VolumeHealthProxyRecoveryWindow *time.Duration
 
 	efsUtilsConfOverridesParsed     []ConfOverride
 	s3filesUtilsConfOverridesParsed []ConfOverride
 	clusterTag                      clusterTagConfig
 	tagsParsed                      map[string]string
+	volumeHealth                    volumehealth.Config
 }
 
 func NewOptions() *Options {
@@ -87,6 +93,10 @@ func NewOptions() *Options {
 		ClusterTagKey:                   flag.String("cluster-tag-key", "", "Tag key whose value is --cluster-name. With --cluster-name, it is added to every access point the controller creates (except cross-account ones), in every --cluster-tag-isolation state. IAM policies use it to limit the controller to its own cluster's resources. Empty by default (no cluster tag)."),
 		ClusterTagIsolation:             flag.String("cluster-tag-isolation", string(ClusterTagIsolationDisable), "Set to match the IAM policy attached to the controller. disable: no isolation (the default), plus the cluster tag on new access points. backfill (attach the tag-based policy and the backfill policy): requires --cluster-name and --cluster-tag-key; tags existing access points this cluster owns, at startup and every hour; does not filter discovery. enforce (attach the tag-based policy): requires --cluster-name and --cluster-tag-key; ignores discovered access points that lack this cluster's tag value; does not backfill."),
 		ExtraTags:                       flag.String("extra-tags", "", "Tags (k1=v1,k2=v2) added to every AWS resource the controller creates. Not used to find, filter or isolate resources, and not the cluster tag. Overrides no other tag source and is not overridden: it is merged with the deprecated --tags, and a key that --tags sets to a different value, or that equals efs.csi.aws.com/cluster or --cluster-tag-key, fails at startup."),
+		VolumeHealthOptIn:               flag.Bool("volume-health-opt-in", false, "Opt in to report volume health through the VolumeCondition of NodeGetVolumeStats. Advertises the GET_VOLUME_STATS and VOLUME_CONDITION node capabilities. Independent of --vol-metrics-opt-in."),
+		VolumeHealthSampleInterval:      flag.Duration("volume-health-sample-interval", volumehealth.DefaultSampleInterval, "How often the node reads /proc/self/mountstats to judge volume health. One read covers all mounts."),
+		VolumeHealthStallThreshold:      flag.Duration("volume-health-stall-threshold", volumehealth.DefaultStallThreshold, "How long a mount may send requests without any completing or getting a reply before it is reported abnormal. The idle window for NFSv4.1 mounts is at least twice the lease time. Must be at least twice --volume-health-sample-interval."),
+		VolumeHealthProxyRecoveryWindow: flag.Duration("volume-health-proxy-recovery-window", volumehealth.DefaultProxyRecoveryWindow, "How long the TLS proxy of a mount may be down before the mount is reported abnormal."),
 	}
 }
 
@@ -137,7 +147,30 @@ func (o *Options) Validate() error {
 	}
 	o.tagsParsed = tags
 
+	if boolValue(o.VolumeHealthOptIn) {
+		cfg := volumehealth.Config{
+			SampleInterval:      durationValue(o.VolumeHealthSampleInterval, volumehealth.DefaultSampleInterval),
+			StallThreshold:      durationValue(o.VolumeHealthStallThreshold, volumehealth.DefaultStallThreshold),
+			ProxyRecoveryWindow: durationValue(o.VolumeHealthProxyRecoveryWindow, volumehealth.DefaultProxyRecoveryWindow),
+		}
+		if err := cfg.Validate(); err != nil {
+			return err
+		}
+		o.volumeHealth = cfg
+	}
+
 	return nil
+}
+
+func boolValue(b *bool) bool {
+	return b != nil && *b
+}
+
+func durationValue(d *time.Duration, def time.Duration) time.Duration {
+	if d == nil {
+		return def
+	}
+	return *d
 }
 
 func stringValue(s *string) string {

@@ -1,0 +1,43 @@
+device rootfs mounted on / with fstype rootfs
+device proc mounted on /proc with fstype proc
+device 127.0.0.1:/ mounted on /var/lib/kubelet/pods/p1/volumes/kubernetes.io~csi/pv-tls/mount with fstype nfs4 statvers=1.1
+	opts:	rw,vers=4.1,rsize=1048576,wsize=1048576,namlen=255,acregmin=3,acregmax=60,acdirmin=30,acdirmax=60,hard,noresvport,proto=tcp,port=20049,timeo=600,retrans=2,sec=sys,clientaddr=127.0.0.1,local_lock=none
+	age:	3600
+	impl_id:	name='',domain='',date='0,0'
+	caps:	caps=0x3ffbffff,wtmult=512,dtsize=1048576,bsize=0,namlen=255
+	nfsv4:	bm0=0xfdffbfff,bm1=0xf9be3e,bm2=0x68800,acl=0x3,sessions,pnfs=not configured,lease_time=90,lease_expired=0
+	sec:	flavor=1,pseudoflavor=1
+	events:	10 20 0 0 5 3 40 0 0 2 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0
+	bytes:	100 200 0 0 300 400 2 1
+	RPC iostats version: 1.1  p/v: 100003/4 (nfs)
+	xprt:	tcp 812 0 1 0 11 250 248 0 2500 0 2 0 0
+	per-op statistics
+	        NULL: 1 1 0 44 24 0 0 0 0
+	        READ: 10 10 0 1880 409600 2 50 53 0
+	       WRITE: 5 5 0 205000 680 1 30 31 0
+	    SEQUENCE: 200 200 0 26400 15200 10 600 620 0
+	     GETATTR: 30 30 0 5400 7200 3 60 65 1
+
+device fs-0123456789abcdef0.efs.us-east-1.amazonaws.com:/ mounted on /var/lib/kubelet/pods/p2/volumes/kubernetes.io~csi/pv\040plain/mount with fstype nfs4 statvers=1.1
+	opts:	rw,vers=4.0,rsize=1048576,wsize=1048576,namlen=255,hard,proto=tcp,port=2049,timeo=600,retrans=2,sec=sys,clientaddr=10.0.0.5,local_lock=none
+	age:	120
+	nfsv4:	bm0=0xfdffbfff,bm1=0xf9be3e,bm2=0x0,acl=0x3,pnfs=not configured,lease_time=90,lease_expired=0
+	RPC iostats version: 1.1  p/v: 100003/4 (nfs)
+	xprt:	tcp 900 0 1 0 3 7 6 0 70 0 2 0 0
+	xprt:	tcp 901 0 1 0 3 3 3 0 30 0 2 0 0
+	per-op statistics
+	        NULL: 1 1 0 44 24 0 0 0 0
+	     GETATTR: 8 8 0 1440 1920 0 16 17 0
+
+device 10.0.0.9:/export mounted on /mnt/v3 with fstype nfs statvers=1.1
+	opts:	rw,vers=3,rsize=1048576,wsize=1048576,namlen=255,acregmin=3,hard,proto=udp,timeo=11,retrans=3,sec=sys,mountaddr=10.0.0.9,mountvers=3,mountport=20048,mountproto=udp,local_lock=none
+	age:	50
+	caps:	caps=0x3fc7,wtmult=512,dtsize=8192,bsize=0,namlen=255
+	sec:	flavor=1,pseudoflavor=1
+	RPC iostats version: 1.1  p/v: 100003/3 (nfs)
+	xprt:	udp 700 0 42 40 0 420 0 2 0 0
+	per-op statistics
+	        NULL: 0 0 0 0 0 0 0 0 0
+	     GETATTR: 40 42 2 4000 4400 1 80 90 0
+
+device tmpfs mounted on /tmp with fstype tmpfs

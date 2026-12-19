@@ -458,6 +458,24 @@ func (d *Driver) NodeGetVolumeStats(ctx context.Context, req *csi.NodeGetVolumeS
 		return nil, status.Error(codes.InvalidArgument, "Volume Path not provided")
 	}
 
+	var condition *csi.VolumeCondition
+	if d.volumeHealth != nil {
+		c := d.volumeHealth.Check(target)
+		condition = &csi.VolumeCondition{Abnormal: c.Abnormal, Message: c.Message}
+		if c.Abnormal {
+			// stat and a usage walk would block in the kernel on a stuck hard
+			// NFS mount. Report the condition, with the last cached usage if
+			// metrics are on.
+			resp := &csi.NodeGetVolumeStatsResponse{VolumeCondition: condition}
+			if d.volMetricsOptIn {
+				if m, ok := d.volStatter.retrieveFromCache(volId); ok {
+					resp.Usage = m.volUsage
+				}
+			}
+			return resp, nil
+		}
+	}
+
 	_, err := os.Stat(target)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -467,6 +485,11 @@ func (d *Driver) NodeGetVolumeStats(ctx context.Context, req *csi.NodeGetVolumeS
 		return nil, status.Errorf(codes.Internal, "Failed to invoke stat on volume path %s: %v", target, err)
 	}
 
+	// With volume health on and metrics off, only the condition is reported.
+	if d.volumeHealth != nil && !d.volMetricsOptIn {
+		return &csi.NodeGetVolumeStatsResponse{VolumeCondition: condition}, nil
+	}
+
 	volMetrics, err := d.volStatter.computeVolumeMetrics(volId, target, d.volMetricsRefreshPeriod, d.volMetricsFsRateLimit)
 
 	if err != nil {
@@ -474,7 +497,8 @@ func (d *Driver) NodeGetVolumeStats(ctx context.Context, req *csi.NodeGetVolumeS
 	}
 
 	return &csi.NodeGetVolumeStatsResponse{
-		Usage: volMetrics.volUsage,
+		Usage:           volMetrics.volUsage,
+		VolumeCondition: condition,
 	}, nil
 }
 

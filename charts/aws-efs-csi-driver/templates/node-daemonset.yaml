@@ -92,6 +92,10 @@ spec:
             - --vol-metrics-opt-in={{ hasKey .Values.node "volMetricsOptIn" | ternary .Values.node.volMetricsOptIn false }}
             - --vol-metrics-refresh-period={{ hasKey .Values.node "volMetricsRefreshPeriod" | ternary .Values.node.volMetricsRefreshPeriod 240 }}
             - --vol-metrics-fs-rate-limit={{ hasKey .Values.node "volMetricsFsRateLimit" | ternary .Values.node.volMetricsFsRateLimit 5 }}
+            - --volume-health-opt-in={{ hasKey .Values.node "volumeHealthOptIn" | ternary .Values.node.volumeHealthOptIn false }}
+            - --volume-health-sample-interval={{ hasKey .Values.node "volumeHealthSampleInterval" | ternary .Values.node.volumeHealthSampleInterval "30s" }}
+            - --volume-health-stall-threshold={{ hasKey .Values.node "volumeHealthStallThreshold" | ternary .Values.node.volumeHealthStallThreshold "2m" }}
+            - --volume-health-proxy-recovery-window={{ hasKey .Values.node "volumeHealthProxyRecoveryWindow" | ternary .Values.node.volumeHealthProxyRecoveryWindow "1m" }}
             - --max-inflight-mount-calls-opt-in={{ hasKey .Values.node "maxInflightMountCallsOptIn" | ternary .Values.node.maxInflightMountCallsOptIn false }}
             - --max-inflight-mount-calls={{ hasKey .Values.node "maxInflightMountCalls" | ternary .Values.node.maxInflightMountCalls 10 }}
             - --volume-attach-limit-opt-in={{ hasKey .Values.node "volumeAttachLimitOptIn" | ternary .Values.node.volumeAttachLimitOptIn false }}
